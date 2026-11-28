@@ -1,34 +1,23 @@
 name: macOS build
-run-name: macOS build ${{ inputs.transfer }}
+run-name: 'Stethoscore Classic delivery 47e977dc175534e044ba8b07d4461383'
 
 on:
-  workflow_dispatch:
-    inputs:
-      transfer:
-        description: One-time upload identifier
-        required: true
-        type: string
-      signer:
-        description: Base64-encoded source signing public key
-        required: true
-        type: string
-      recipient:
-        description: Base64-encoded result encryption certificate
-        required: true
-        type: string
+  push:
+    branches: ['reviewed-ios-preview-47e977dc17']
+    paths: ['.github/workflows/macos-build.yml']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capture:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: macos-15
-    timeout-minutes: 35
+    if: github.ref == 'refs/heads/reviewed-ios-preview-47e977dc17' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: xcode-27
+    timeout-minutes: 70
     env:
-      TRANSFER: ${{ inputs.transfer }}
-      SOURCE_SIGNER: ${{ inputs.signer }}
-      RESULT_RECIPIENT: ${{ inputs.recipient }}
+      TRANSFER: '47e977dc175534e044ba8b07d4461383'
+      SOURCE_SIGNER: 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUZrd0V3WUhLb1pJemowQ0FRWUlLb1pJemowREFRY0RRZ0FFbk93OUgrdmdCcnJ4SUNJbllvZjhqSDhmVUdrYQpqRjRGVWUyODJKclhEZ05KcHp5VkxzOXk4SUZDWGtRVjkzVDZlandIVVFVclRqcHQzYjd3UUtnMEZRPT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=='
+      RESULT_RECIPIENT: 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVDekNDQW5PZ0F3SUJBZ0lVVkJ6Y29DNi9JZzYrM1BhNU84Z1N0ano3d1RNd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0ZURVRNQkVHQTFVRUF3d0tibVY0ZEMxaWRXbHNaREFlRncweU5qRXhNamd4TmpFME1qbGFGdzB5TmpFeApNekF4TmpFME1qbGFNQlV4RXpBUkJnTlZCQU1NQ201bGVIUXRZblZwYkdRd2dnR2lNQTBHQ1NxR1NJYjNEUUVCCkFRVUFBNElCandBd2dnR0tBb0lCZ1FDb1dzaWJFanF4dmcwajMrWW5FTUpXdjNUZDYvc3BxWUZzUnJ4ZGNRdEsKenRFci92WUpodi9zZzZQdGE4eHE0MUdtMjJ5d2M4dThXTGdyMzJBRUNVQTZJUjhDM0d1Rm1OT1lKbEdjYVhMdAplejBkcTBNMTNtajFMdzFRQWZ3UmpzVThGa1BLV21wcE43dEZqelY2MS9mMzBaQmFWVTk3NlREV1FpWTE4K0poCjZsNnRYWmM4NGRRRE5HWUZxTDRyTnpPemZSYkMxK1BEc2s5bDhqWktuZE9XaDN5S1djZnVWUzBGTDNMOTNUb0EKWlh4UFRNWHlxa3JVMEpYb1V1OXVweDVUY053RnExd2cxbS9Hb2JHTEVkZ1ZqZktDNjhYMXVKaUQreDJjT0ZnegpOejFpZ3JuQ3c5c20wcU1YZFl1WVB6QjQzNk9kWFpGSnpZbU13MHRaTzdXM2NsOGx6VzZudVlSVlBSSnV2NnVMCmkwamk1cHlzMHNySXZjaDA3L21QYWxuNG9McVczWENsSEY5Uzk0aU1YaUYwczlXRGlWaTdRVTZmYXlJbkVITTEKUVRkOGNaU2I5Q0ZReHpYcGM0clExRzJuRkJsU3FtdjQweDFVTWMrOEVjNXJBdjZWb2dIbG5QcGdMcXdDZHRReApXKzA0SkpRVVBseDdCa1ZNZjBRTytPOENBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGRFlRZzVhTUV1a0Fhejl3CnV5UHVPNFJnMlo1RU1COEdBMVVkSXdRWU1CYUFGRFlRZzVhTUV1a0Fhejl3dXlQdU80UmcyWjVFTUE4R0ExVWQKRXdFQi93UUZNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFJMWRIa014dGVrTk81N0poM28rdkhnMQpzV1U5ZUhkanBTZy9jTzdKSlJMelVnZUNYWWtrU2V3cEdZTHFCKzFvRWhDSU0zMXZMZ3ZvaXkwZnh6WGppeUtOClU3OVdrNUlVdm1pSVdpVk51ZVR5SlZWMG5SR2I3aG1IWGZUSFBZUHo5T3Q3SGVmRSs0TU5ZOTVBSldiVmQ2N0UKbmNsOXYwcS9lcDNVSFpQTTZoQy9qZnVwQmZGKzBvV2djTWloZVpGMUsrK3dQelF1Z0I3MU54dWZUNXZROE1GaApheE9RK2cvTS9hb2psZGtpVzJaSVhWUWFaaWVZYUZFQWdKbHQzbjZ3aTZQaWg5RFpabEdmalU4amVqMHFnelo5CjFTZmNTUVp3UTdmOUE2NDh0dlhScy8rZ3kwa2JZQ0RBT3RTTmlGQ3lrYlZ4bzc1K3QvQjFneW84Rjg4UDZlUFUKY1B2SW5ZL09BZGVPVnBIZnRRZU1NaC80b2ppQyttcENwK3N4ODA0UHU4bXlmZjEzc3JiWUkvVGhqVlB4RHdGTQpISkk2aW9VTDlib0FUTWdYYnpRVmZTT3ZIeGtzT2dKZzhCNEloWERna3FxVkhYU0dlY2tLakI0bksxaERzSTN5Cm1UM2V4bjNGblplQ1pnOGdBRVIxcUl3T2lHcTNGZWdvTHpOYjZnUFdJdz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K'
     steps:
       - name: Prepare a one-time recipient
         shell: bash
@@ -52,12 +41,38 @@ jobs:
             -keyout "$exchange/recipient.key" -out "$exchange/public/recipient.pem" > /dev/null 2>&1
 
       - name: Share the public recipient certificate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: build-recipient
-          path: ${{ runner.temp }}/private-build/public/recipient.pem
-          if-no-files-found: error
-          retention-days: 1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          exchange="$RUNNER_TEMP/private-build"
+          cat > "$exchange/publish.sh" <<'SCRIPT'
+          set -euo pipefail
+          local_file="$1"
+          name="$2"
+          message="$3"
+          exchange="$RUNNER_TEMP/private-build"
+          return_git="$exchange/return"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          url="https://github.com/$GITHUB_REPOSITORY.git"
+          ref="refs/heads/$GITHUB_REF_NAME"
+          git init --quiet "$return_git"
+          cd "$return_git"
+          git fetch --quiet --depth=1 "$url" "$ref"
+          base=$(git rev-parse FETCH_HEAD)
+          git read-tree "$base"
+          blob=$(git hash-object -w "$local_file")
+          git update-index --add --cacheinfo "100644,$blob,$name"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          commit=$(git commit-tree "$(git write-tree)" -p "$base" -m "$message")
+          git push --quiet "$url" "$commit:$ref"
+          SCRIPT
+          bash "$exchange/publish.sh" "$exchange/public/recipient.pem" recipient.pem "Publish one-time recipient certificate"
 
       - name: Receive and authenticate the encrypted input
         shell: bash
@@ -65,7 +80,7 @@ jobs:
           set -euo pipefail
           umask 077
           exchange="$RUNNER_TEMP/private-build"
-          location="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/build-input-$TRANSFER"
+          location="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME"
           received=false
           for (( attempt=0; attempt<150; attempt++ )); do
             if curl -fsSL --max-time 30 "$location/input.sig" -o "$exchange/input.sig" 2>/dev/null &&
@@ -116,15 +131,15 @@ jobs:
             -outform DER -out encrypted-result.cms -recip result.pem \
             -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
 
-      - name: Upload encrypted output
+      - name: Publish encrypted output
         if: always() && steps.build.outcome != 'skipped'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: encrypted-build
-          path: ${{ runner.temp }}/private-build/encrypted-result.cms
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          exchange="$RUNNER_TEMP/private-build"
+          bash "$exchange/publish.sh" "$exchange/encrypted-result.cms" encrypted-result.cms "Publish encrypted simulator results"
 
       - name: Report build failure
         if: steps.build.outcome == 'failure'
