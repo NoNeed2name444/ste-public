@@ -22,8 +22,8 @@ permissions:
 
 jobs:
   capture:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: macos-15
+    if: github.ref == 'refs/heads/build-ios-ddba2bb60f5daec16fd0232506d5ed28' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: xcode-27
     timeout-minutes: 35
     env:
       TRANSFER: ${{ inputs.transfer }}
