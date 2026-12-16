@@ -18,13 +18,13 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capture:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: macos-15
-    timeout-minutes: 35
+    timeout-minutes: 55
     env:
       TRANSFER: ${{ inputs.transfer }}
       SOURCE_SIGNER: ${{ inputs.signer }}
@@ -52,12 +52,20 @@ jobs:
             -keyout "$exchange/recipient.key" -out "$exchange/public/recipient.pem" > /dev/null 2>&1
 
       - name: Share the public recipient certificate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: build-recipient
-          path: ${{ runner.temp }}/private-build/public/recipient.pem
-          if-no-files-found: error
-          retention-days: 1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          share="$RUNNER_TEMP/share-recipient"
+          mkdir -p "$share"
+          cp "$RUNNER_TEMP/private-build/public/recipient.pem" "$share/"
+          cd "$share"
+          git init -q
+          git checkout -q -b "build-recipient-$TRANSFER"
+          git add recipient.pem
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Public recipient certificate"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "build-recipient-$TRANSFER"
 
       - name: Receive and authenticate the encrypted input
         shell: bash
@@ -110,6 +118,7 @@ jobs:
           umask 077
           exchange="$RUNNER_TEMP/private-build"
           cd "$exchange"
+          rm -f output/*.zip
           parts=(build.log output)
           if [[ -d stethoscore-diagnostics ]]; then parts+=(stethoscore-diagnostics); fi
           tar -czf - "${parts[@]}" | "$OPENSSL_PATH" cms -encrypt -binary -aes-256-gcm \
@@ -118,13 +127,20 @@ jobs:
 
       - name: Upload encrypted output
         if: always() && steps.build.outcome != 'skipped'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: encrypted-build
-          path: ${{ runner.temp }}/private-build/encrypted-result.cms
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          share="$RUNNER_TEMP/share-result"
+          mkdir -p "$share"
+          cp "$RUNNER_TEMP/private-build/encrypted-result.cms" "$share/"
+          cd "$share"
+          git init -q
+          git checkout -q -b "build-result-$TRANSFER"
+          git add encrypted-result.cms
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Encrypted build result"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "build-result-$TRANSFER"
 
       - name: Report build failure
         if: steps.build.outcome == 'failure'
