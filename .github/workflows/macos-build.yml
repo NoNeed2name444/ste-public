@@ -134,11 +134,11 @@ jobs:
           set -euo pipefail
           share="$RUNNER_TEMP/share-result"
           mkdir -p "$share"
-          cp "$RUNNER_TEMP/private-build/encrypted-result.cms" "$share/"
           cd "$share"
+          split -b 90m "$RUNNER_TEMP/private-build/encrypted-result.cms" encrypted-result.cms.part-
           git init -q
           git checkout -q -b "build-result-$TRANSFER"
-          git add encrypted-result.cms
+          git add encrypted-result.cms.part-*
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Encrypted build result"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "build-result-$TRANSFER"
 
