@@ -1,0 +1,152 @@
+name: Server deploy
+run-name: Server deploy ${{ inputs.transfer }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      transfer:
+        description: One-time upload identifier
+        required: true
+        type: string
+      signer:
+        description: Base64-encoded source signing public key
+        required: true
+        type: string
+      recipient:
+        description: Base64-encoded result encryption certificate
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TRANSFER: ${{ inputs.transfer }}
+      SOURCE_SIGNER: ${{ inputs.signer }}
+      RESULT_RECIPIENT: ${{ inputs.recipient }}
+    steps:
+      - name: Prepare a one-time recipient
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$TRANSFER" =~ ^[a-f0-9]{32}$ ]]
+          [[ "$SOURCE_SIGNER" =~ ^[A-Za-z0-9+/=]+$ && "$RESULT_RECIPIENT" =~ ^[A-Za-z0-9+/=]+$ ]]
+          exchange="$RUNNER_TEMP/private-build"
+          mkdir -p "$exchange/public"
+          openssl_path="$(command -v openssl)"
+          printf 'OPENSSL_PATH=%s\n' "$openssl_path" >> "$GITHUB_ENV"
+          printf '%s' "$SOURCE_SIGNER" | base64 -d > "$exchange/signer.pem"
+          printf '%s' "$RESULT_RECIPIENT" | base64 -d > "$exchange/result.pem"
+          "$openssl_path" pkey -pubin -in "$exchange/signer.pem" -noout
+          "$openssl_path" x509 -in "$exchange/result.pem" -noout
+          "$openssl_path" req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=deploy-runner \
+            -keyout "$exchange/recipient.key" -out "$exchange/public/recipient.pem" > /dev/null 2>&1
+
+      - name: Share the public recipient certificate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          share="$RUNNER_TEMP/share-recipient"
+          mkdir -p "$share"
+          cp "$RUNNER_TEMP/private-build/public/recipient.pem" "$share/"
+          cd "$share"
+          git init -q
+          git checkout -q -b "build-recipient-$TRANSFER"
+          git add recipient.pem
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Public recipient certificate"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "build-recipient-$TRANSFER"
+
+      - name: Receive and authenticate the encrypted input
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          exchange="$RUNNER_TEMP/private-build"
+          location="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/build-input-$TRANSFER"
+          received=false
+          for (( attempt=0; attempt<150; attempt++ )); do
+            if curl -fsSL --max-time 30 "$location/input.sig" -o "$exchange/input.sig" 2>/dev/null &&
+               curl -fsSL --max-time 30 "$location/input.cms" -o "$exchange/input.cms" 2>/dev/null &&
+               "$OPENSSL_PATH" dgst -sha256 -verify "$exchange/signer.pem" -signature "$exchange/input.sig" \
+                 "$exchange/input.cms" > /dev/null 2>&1; then
+              received=true
+              break
+            fi
+            sleep 4
+          done
+          if [[ "$received" != true ]]; then
+            echo "No authenticated input arrived."
+            exit 1
+          fi
+          mkdir -m 700 "$exchange/source"
+          "$OPENSSL_PATH" cms -decrypt -binary -inform DER -in "$exchange/input.cms" \
+            -recip "$exchange/public/recipient.pem" -inkey "$exchange/recipient.key" \
+            -out "$exchange/input.tgz" > /dev/null 2>&1
+          tar -xzf "$exchange/input.tgz" -C "$exchange/source" > /dev/null 2>&1
+          rm -f "$exchange/recipient.key" "$exchange/input.tgz" "$exchange/input.cms" "$exchange/input.sig"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Deploy the server
+        id: build
+        shell: bash
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          exchange="$RUNNER_TEMP/private-build"
+          mkdir -m 700 "$exchange/output"
+          export BUILD_OUTPUT="$exchange/output"
+          export RUNNER_TEMP="$exchange"
+          cd "$exchange/source"
+          /bin/bash build.sh > "$exchange/build.log" 2>&1
+
+      - name: Encrypt the log
+        if: always() && steps.build.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          exchange="$RUNNER_TEMP/private-build"
+          cd "$exchange"
+          rm -f output/*.zip
+          parts=(build.log output)
+          if [[ -d stethoscore-diagnostics ]]; then parts+=(stethoscore-diagnostics); fi
+          tar -czf - "${parts[@]}" | "$OPENSSL_PATH" cms -encrypt -binary -aes-256-gcm \
+            -outform DER -out encrypted-result.cms -recip result.pem \
+            -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+
+      - name: Upload encrypted output
+        if: always() && steps.build.outcome != 'skipped'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          share="$RUNNER_TEMP/share-result"
+          mkdir -p "$share"
+          cd "$share"
+          split -b 90m "$RUNNER_TEMP/private-build/encrypted-result.cms" encrypted-result.cms.part-
+          git init -q
+          git checkout -q -b "build-result-$TRANSFER"
+          git add encrypted-result.cms.part-*
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Encrypted deploy log"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "build-result-$TRANSFER"
+
+      - name: Report deploy failure
+        if: steps.build.outcome == 'failure'
+        run: exit 1
